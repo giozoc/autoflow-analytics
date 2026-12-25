@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 from scipy.stats import kendalltau, spearmanr
 
-from comune import TAB, salva_figura
+from comune import TAB, formato_italiano, salva_figura
 from features import costruisci_panel
 from modelli import valutazione_expanding_window
 from scoring import PESI_DEFAULT, calcola_score
@@ -81,12 +81,15 @@ def main():
     plt.xlabel("tau di Kendall rispetto alla classifica con pesi di default")
     plt.ylabel("Frequenza")
     plt.title("Stabilità della classifica rispetto ai pesi (±20%)")
+    formato_italiano(plt.gca().xaxis)
+    formato_italiano(plt.gca().yaxis, interi=True)
     salva_figura("sensibilita_pesi")
 
     plt.figure()
     tabella["spearman"].sort_values().plot(kind="barh")
     plt.xlabel("Correlazione di Spearman media con il fabbisogno reale")
     plt.title("Confronto tra strategie di suggerimento")
+    formato_italiano(plt.gca().xaxis)
     salva_figura("confronto_strategie")
 
 

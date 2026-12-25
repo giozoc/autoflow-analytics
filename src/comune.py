@@ -5,6 +5,7 @@ import pandas as pd
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
+from matplotlib.ticker import FuncFormatter, MaxNLocator  # noqa: E402
 
 RAW = Path("data/raw")
 GT = Path("data/ground_truth")
@@ -91,6 +92,17 @@ def carica_ground_truth() -> pd.DataFrame:
     gt["chiave_modello"] = gt["marca"] + " " + gt["modello"].astype(str) + " " + gt["alimentazione"]
     gt["mese"] = pd.PeriodIndex(gt["mese"], freq="M")
     return gt
+
+
+def numero_it(x, _pos=None) -> str:
+    """Formato italiano: virgola decimale e punto per le migliaia."""
+    return f"{x:,.10g}".replace(",", "_").replace(".", ",").replace("_", ".")
+
+
+def formato_italiano(asse, interi: bool = False):
+    if interi:
+        asse.set_major_locator(MaxNLocator(integer=True))
+    asse.set_major_formatter(FuncFormatter(numero_it))
 
 
 def salva_figura(nome: str):

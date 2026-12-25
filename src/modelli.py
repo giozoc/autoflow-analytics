@@ -9,7 +9,7 @@ from sklearn.metrics import mean_absolute_error, mean_squared_error
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-from comune import TAB, salva_figura
+from comune import TAB, formato_italiano, salva_figura
 from features import colonne_feature, costruisci_panel
 
 SEED = 42
@@ -74,13 +74,14 @@ def main():
                                 "pred_RandomForest"]].sum()
     etichette = [str(pd.Period(m, "M") + 1) for m in agg.index]  # il target si riferisce a t+1
     plt.figure()
-    plt.plot(etichette, agg["target_vendite_t1"], "k-o", label="Vendite reali")
+    plt.plot(etichette, agg["target_vendite_t1"], "k-o", label="Vendite osservate")
     plt.plot(etichette, agg["pred_Baseline_MA3"], "--", label="Media mobile 3 mesi")
     plt.plot(etichette, agg["pred_Ridge"], "-.", label="Ridge")
     plt.plot(etichette, agg["pred_RandomForest"], "-s", label="Random Forest")
     plt.ylabel("Vendite totali")
     plt.title("Previsione delle vendite nei mesi di test")
     plt.legend()
+    formato_italiano(plt.gca().yaxis, interi=True)
     salva_figura("previsione_vs_reale")
 
     # Figura: importanza delle feature (Random Forest addestrata su tutti i dati disponibili)
@@ -89,8 +90,9 @@ def main():
     imp = pd.Series(rf.feature_importances_, index=feat).sort_values()
     plt.figure(figsize=(7, 4.5))
     plt.barh(imp.index, imp.values)
-    plt.xlabel("Importanza (riduzione media dell'impurità)")
+    plt.xlabel("Importanza (riduzione media dell’impurità)")
     plt.title("Importanza delle feature - Random Forest")
+    formato_italiano(plt.gca().xaxis)
     salva_figura("importanza_feature")
 
 
