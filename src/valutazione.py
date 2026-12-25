@@ -14,8 +14,11 @@ N_PERTURBAZIONI = 500
 
 
 def precision_at_k(punteggi: pd.Series, rilevanti: pd.Series, k: int = K_TOP) -> float:
-    top = punteggi.sort_values(ascending=False).index[:k]
-    return float(rilevanti.loc[top].mean())
+    """Precision@k; se un pari merito attraversa la posizione k, è il valore atteso scegliendo a caso tra i pari."""
+    soglia = punteggi.nlargest(k).iloc[-1]
+    sopra, pari = punteggi > soglia, punteggi == soglia
+    attesi = rilevanti[sopra].sum() + (k - sopra.sum()) * rilevanti[pari].mean()
+    return float(attesi / k)
 
 
 def main():
@@ -59,8 +62,9 @@ def main():
     ris = pd.DataFrame(risultati)
     tabella = (ris[ris["strategia"] != "_riassortire"]
                .groupby("strategia")[["spearman", "precision_at_3"]].mean()
-               .sort_values("spearman", ascending=False).round(3))
-    tabella.to_csv(TAB / "valutazione_scoring.csv")
+               .sort_values("spearman", ascending=False))
+    tabella.to_csv(TAB / "valutazione_scoring.csv")   # non arrotondata: la usa multi_seed.py
+    tabella = tabella.round(3)
     tabella.to_latex(TAB / "valutazione_scoring.tex", float_format="%.3f")
     print("Confronto strategie (media sui mesi di test):")
     print(tabella.to_string())
@@ -74,13 +78,15 @@ def main():
     print(f"\nSensibilità dei pesi ({N_PERTURBAZIONI} perturbazioni per mese):")
     print(f"  tau di Kendall medio: {sens['kendall_tau'].mean():.3f}  (minimo {sens['kendall_tau'].min():.3f})")
     print(f"  top-3 invariata nel {100 * sens['top3_invariata'].mean():.1f}% dei casi")
+    print("  top-3 invariata per mese (%):")
+    print((100 * sens.groupby("mese")["top3_invariata"].mean()).round(1).to_string())
     sens.to_csv(TAB / "sensibilita_pesi.csv", index=False)
 
     plt.figure()
     plt.hist(sens["kendall_tau"], bins=30)
     plt.xlabel("tau di Kendall rispetto alla classifica con pesi di default")
     plt.ylabel("Frequenza")
-    plt.title("Stabilità della classifica rispetto ai pesi (±20%)")
+    plt.title("Stabilità della classifica rispetto ai pesi\n(±20% prima della rinormalizzazione)")
     formato_italiano(plt.gca().xaxis)
     formato_italiano(plt.gca().yaxis, interi=True)
     salva_figura("sensibilita_pesi")
@@ -88,6 +94,7 @@ def main():
     plt.figure()
     tabella["spearman"].sort_values().plot(kind="barh")
     plt.xlabel("Correlazione di Spearman media con il fabbisogno reale")
+    plt.ylabel("Strategia")
     plt.title("Confronto tra strategie di suggerimento")
     formato_italiano(plt.gca().xaxis)
     salva_figura("confronto_strategie")

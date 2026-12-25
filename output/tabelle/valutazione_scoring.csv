@@ -1,5 +1,5 @@
 strategia,spearman,precision_at_3
-Score completo (RF),0.574,0.778
-Ablazione (D = MA3),0.552,0.722
-B1: vendite ultimi 3 mesi,0.507,0.722
-B2: stock più basso,0.416,0.667
+Score completo (RF),0.5737931456087392,0.7777777777777777
+Ablazione (D = MA3),0.5518379686704202,0.7222222222222222
+B1: vendite ultimi 3 mesi,0.5073618970873325,0.7037037037037037
+B2: stock più basso,0.4163428176531178,0.6666666666666666

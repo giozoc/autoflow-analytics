@@ -1,6 +1,6 @@
 """
 Robustezza rispetto al seme casuale: ripete simulazione, previsione e valutazione dello scoring
-con più seed e riassume i risultati (media, deviazione standard, test di Wilcoxon appaiato).
+con più seed e riassume i risultati (media, deviazione standard, test di Wilcoxon appaiato con correzione di Holm).
 
 Uso, dalla radice del progetto:  PYTHONPATH=src python src/multi_seed.py [--seeds 30]
 Ogni seed lavora in una cartella temporanea: i dati e gli output del progetto non vengono toccati,
@@ -47,6 +47,19 @@ def esegui_seed(seed: int) -> dict:
         return riga
 
 
+def test_appaiato(df: pd.DataFrame, a: str, b: str) -> dict:
+    # nove decimali: toglie solo il rumore numerico, che darebbe ranghi diversi a differenze uguali
+    diff = (df[a] - df[b]).round(9)
+    return {"primo": a, "secondo": b, "differenza_media": diff.mean(), "p": wilcoxon(diff).pvalue}
+
+
+def holm(p: pd.Series) -> pd.Series:
+    """Correzione di Holm: p ordinati per (n - rango), resi non decrescenti e limitati a 1."""
+    ordinati = p.sort_values()
+    corretti = (ordinati * range(len(p), 0, -1)).cummax().clip(upper=1)
+    return corretti.reindex(p.index)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--seeds", type=int, default=30)
@@ -64,9 +77,17 @@ def main():
     confronti = [(f"{a} {m}", f"{b} {m}") for m in ("MAE_vendite", "MAE_domanda_reale")
                  for a, b in (("RandomForest", "Baseline_MA3"), ("Ridge", "Baseline_MA3"), ("RandomForest", "Ridge"))]
     confronti += [(f"{SCORE} {m}", f"{b} {m}") for b in (ABLAZIONE, B1, B2) for m in ("spearman", "precision_at_3")]
-    print("\nTest di Wilcoxon appaiato sui seed:")
-    for a, b in confronti:
-        print(f"  {a} - {b}: {(df[a] - df[b]).mean():+.3f}  (p = {wilcoxon(df[a], df[b]).pvalue:.2g})")
+    test = pd.DataFrame([test_appaiato(df, a, b) for a, b in confronti])
+    test["p_holm"] = holm(test["p"])
+    test.to_csv(tab / "multi_seed_confronti.csv", index=False)
+    print("\nTest di Wilcoxon appaiato sui seed, con correzione di Holm:")
+    print(test.to_string(index=False, float_format="%.4f"))
+
+    # Confronto aggiuntivo, fuori dalla famiglia corretta con Holm
+    a, caso = f"{SCORE} precision_at_3", "quota_rilevanti"
+    t = test_appaiato(df, a, caso)
+    print(f"\n{a} - scelta casuale: {t['differenza_media']:+.3f} (p = {t['p']:.2g}); "
+          f"superiore in {int((df[a] > df[caso]).sum())} dataset su {len(df)}")
 
 
 if __name__ == "__main__":

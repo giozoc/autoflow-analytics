@@ -14,9 +14,9 @@ RandomForest RMSE_domanda_reale,2.874,0.421,2.127,4.22
 Ablazione (D = MA3) spearman,0.449,0.093,0.299,0.625
 Ablazione (D = MA3) precision_at_3,0.652,0.099,0.5,0.833
 B1: vendite ultimi 3 mesi spearman,0.377,0.118,0.132,0.61
-B1: vendite ultimi 3 mesi precision_at_3,0.648,0.109,0.444,0.889
+B1: vendite ultimi 3 mesi precision_at_3,0.648,0.105,0.444,0.889
 Score completo (RF) spearman,0.44,0.116,0.241,0.659
 Score completo (RF) precision_at_3,0.624,0.099,0.444,0.833
 B2: stock più basso spearman,0.381,0.063,0.241,0.518
-B2: stock più basso precision_at_3,0.587,0.116,0.389,0.833
+B2: stock più basso precision_at_3,0.57,0.102,0.339,0.769
 quota_rilevanti,0.392,0.053,0.292,0.5

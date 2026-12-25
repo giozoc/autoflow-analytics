@@ -63,8 +63,9 @@ def main():
             "MAE_domanda_reale": mean_absolute_error(pred["gt_domanda_t1"], pred[col]),
             "RMSE_domanda_reale": rmse(pred["gt_domanda_t1"], pred[col]),
         })
-    metriche = pd.DataFrame(righe).round(3)
-    metriche.to_csv(TAB / "metriche_previsione.csv", index=False)
+    metriche = pd.DataFrame(righe)
+    metriche.to_csv(TAB / "metriche_previsione.csv", index=False)   # non arrotondate: le usa multi_seed.py
+    metriche = metriche.round(3)
     metriche.to_latex(TAB / "metriche_previsione.tex", index=False, float_format="%.3f")
     print(f"Righe di test: {len(pred)} ({pred['mese'].nunique()} mesi x {pred['chiave_modello'].nunique()} modelli)")
     print(metriche.to_string(index=False))
