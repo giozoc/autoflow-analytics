@@ -1,16 +1,17 @@
+import os
+
 import numpy as np
 import pandas as pd
 
 from comune import TAB
 from features import colonne_feature, costruisci_panel
-from modelli import crea_modelli
 
 PESI_DEFAULT = {"D": 0.35, "C": 0.15, "T": 0.10, "K": 0.30, "G": 0.10}
 EPS = 0.5          # evita divisioni per zero nella copertura
 K_MAX = 3.0        # oltre 3 mesi di copertura lo stock è considerato "abbondante"
 G_MAX = 180.0      # età dello stock oltre 180 giorni trattata come 180
-SOGLIA_ALTA, SOGLIA_BASSA = 0.60, 0.35
-COPERTURA_MIN, COPERTURA_MAX = 1.5, 2.5   # mesi (il lead time simulato è di 2-5 settimane)
+# Mesi. Un ordine deve bastare fino all'arrivo del successivo: 1 mese tra due ordini + 27 giorni di consegna media
+COPERTURA_MIN, COPERTURA_MAX = 1.9, 2.5
 
 
 def min_max(s: pd.Series) -> pd.Series:
@@ -24,7 +25,7 @@ def min_max(s: pd.Series) -> pd.Series:
 def calcola_score(righe_mese: pd.DataFrame, domanda_prevista: pd.Series, pesi=None) -> pd.DataFrame:
     """
     righe_mese: righe del panel relative a un solo mese t (una per modello)
-    domanda_prevista: previsione delle vendite per t+1, stesso indice di righe_mese
+    domanda_prevista: domanda attesa in t+1, stesso indice di righe_mese
     """
     pesi = pesi or PESI_DEFAULT
     assert np.isclose(sum(pesi.values()), 1.0), "i pesi devono sommare a 1"
@@ -43,9 +44,9 @@ def calcola_score(righe_mese: pd.DataFrame, domanda_prevista: pd.Series, pesi=No
                   + pesi["G"] * (1 - min_max(r["G"])))
 
     def regola(riga):
-        if riga["score"] >= SOGLIA_ALTA and riga["K"] < COPERTURA_MIN:
+        if riga["K"] < COPERTURA_MIN:
             return "Riassortire"
-        if riga["score"] < SOGLIA_BASSA or riga["K"] >= COPERTURA_MAX:
+        if riga["K"] >= COPERTURA_MAX:
             return "Non acquistare"
         return "Monitorare"
 
@@ -56,18 +57,20 @@ def calcola_score(righe_mese: pd.DataFrame, domanda_prevista: pd.Series, pesi=No
 def main():
     panel = costruisci_panel()
     feat = colonne_feature(panel)
-    train = panel.dropna(subset=feat + ["target_vendite_t1"])
     ultimo = panel[panel["indice_t"] == panel["indice_t"].max()].dropna(subset=feat)
 
-    rf = crea_modelli()["RandomForest"].fit(train[feat], train["target_vendite_t1"])
-    d_prev = pd.Series(np.clip(rf.predict(ultimo[feat]), 0, None), index=ultimo.index)
-
-    classifica = calcola_score(ultimo, d_prev)
+    classifica = calcola_score(ultimo, ultimo["domanda_corretta"])
     mese_suggerito = pd.Period(ultimo["mese"].iloc[0], "M") + 1
     out = classifica[["chiave_modello", "D", "stock", "K", "G", "score", "suggerimento"]].round(2)
     out.insert(0, "posizione", range(1, len(out) + 1))
     out.to_csv(TAB / "classifica_riassortimento.csv", index=False)
     out.to_latex(TAB / "classifica_riassortimento.tex", index=False, float_format="%.2f")
+    if os.environ.get("AUTOFLOW_RISULTATI"):      # tabella letta dal backend di AutoFlow
+        from sqlalchemy import create_engine
+        dati = out.rename(columns={"chiave_modello": "modello", "D": "domanda", "K": "copertura",
+                                   "G": "eta_media", "score": "punteggio"}).assign(mese=str(mese_suggerito))
+        dati.to_sql("suggerimenti", create_engine(os.environ["AUTOFLOW_RISULTATI"]), index=False,
+                    if_exists="replace")
     print(f"Suggerimenti di riassortimento per {mese_suggerito}:")
     print(out.to_string(index=False))
 

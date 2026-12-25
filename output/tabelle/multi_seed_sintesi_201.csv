@@ -1,0 +1,28 @@
+,mean,std,min,max
+Baseline_MA3 MAE_vendite,1.424,0.141,1.125,1.681
+Baseline_MA3 RMSE_vendite,1.824,0.181,1.433,2.176
+Baseline_MA3 MAE_domanda_reale,2.127,0.188,1.796,2.458
+Baseline_MA3 RMSE_domanda_reale,3.019,0.304,2.425,3.63
+Ridge MAE_vendite,1.169,0.111,0.963,1.381
+Ridge RMSE_vendite,1.497,0.133,1.205,1.803
+Ridge MAE_domanda_reale,2.078,0.193,1.662,2.508
+Ridge RMSE_domanda_reale,2.952,0.315,2.144,3.635
+RandomForest MAE_vendite,1.129,0.087,0.979,1.317
+RandomForest RMSE_vendite,1.443,0.114,1.261,1.708
+RandomForest MAE_domanda_reale,2.044,0.194,1.663,2.425
+RandomForest RMSE_domanda_reale,2.912,0.293,2.24,3.494
+DomandaCorretta MAE_vendite,,,,
+DomandaCorretta RMSE_vendite,,,,
+DomandaCorretta MAE_domanda_reale,1.976,0.163,1.748,2.308
+DomandaCorretta RMSE_domanda_reale,2.692,0.255,2.217,3.257
+Ablazione (D = RF) spearman,0.425,0.123,0.209,0.643
+Ablazione (D = RF) precision_at_3,0.626,0.115,0.444,0.889
+Ablazione (D = MA3) spearman,0.458,0.086,0.301,0.662
+Ablazione (D = MA3) precision_at_3,0.693,0.11,0.444,0.889
+Score completo spearman,0.469,0.086,0.334,0.672
+Score completo precision_at_3,0.67,0.106,0.444,0.833
+B1: vendite ultimi 3 mesi spearman,0.373,0.099,0.23,0.657
+B1: vendite ultimi 3 mesi precision_at_3,0.652,0.102,0.481,0.889
+B2: stock più basso spearman,0.375,0.095,0.142,0.569
+B2: stock più basso precision_at_3,0.583,0.084,0.389,0.731
+quota_rilevanti,0.408,0.04,0.347,0.5

@@ -47,6 +47,7 @@ class Generatore:
         # "Tabelle" in memoria (liste di dizionari)
         self.clienti, self.addetti, self.veicoli, self.optional = [], [], [], []
         self.configurazioni, self.config_optional, self.proposte, self.fatture = [], [], [], []
+        self.storico_stati = []               # transizioni di stato dei veicoli, come in AutoFlow
 
         # Strutture di stato
         self.disponibili = defaultdict(list)   # modello -> id veicoli DISPONIBILI
@@ -135,7 +136,12 @@ class Generatore:
             "data_ultimo_aggiornamento": self.timestamp(giorno_arrivo),
             "_m": m,
         })
+        self.registra_stato(vid, giorno_arrivo)
         return vid
+
+    def registra_stato(self, vid: int, giorno: date):
+        self.storico_stati.append({"veicolo_id": vid, "stato": self.veicoli[vid - 1]["stato"],
+                                   "data": giorno.isoformat()})
 
     # ----------------------------------------------------------- simulazione
     def lambda_config(self, m: int, giorno: date) -> float:
@@ -169,6 +175,7 @@ class Generatore:
                 vid = self.crea_veicolo(m, arrivo)
                 v = self.veicoli[vid - 1]
                 v["stato"], v["visibile_al_pubblico"] = "DISPONIBILE", True
+                self.registra_stato(vid, arrivo)
                 self.disponibili[m].append(vid)
 
     def evento_inizio_mese(self, giorno: date):
@@ -210,6 +217,7 @@ class Generatore:
         v = self.veicoli[vid - 1]
         v["stato"], v["visibile_al_pubblico"] = "DISPONIBILE", True
         v["data_ultimo_aggiornamento"] = self.timestamp(giorno)
+        self.registra_stato(vid, giorno)
         self.disponibili[v["_m"]].append(vid)
 
     def prob_accettazione(self, m: int, addetto_id):
@@ -292,6 +300,7 @@ class Generatore:
             self.disponibili[m].remove(vid)
             v = self.veicoli[vid - 1]
             v["stato"], v["visibile_al_pubblico"] = "OPZIONATO", False
+            self.registra_stato(vid, giorno)
             v["data_ultimo_aggiornamento"] = self.timestamp(giorno)
             p["stato"] = "ACCETTATA"
             self.pianifica(giorno + timedelta(days=int(self.rng.integers(3, 16))), self.FATTURA, pid=pid)
@@ -319,6 +328,7 @@ class Generatore:
         })
         p["stato"] = "COMPLETATA"
         v["stato"], v["visibile_al_pubblico"] = "VENDUTO", False
+        self.registra_stato(v["id"], giorno)
         v["data_ultimo_aggiornamento"] = self.timestamp(giorno)
 
     # ------------------------------------------------------------------ main
@@ -354,7 +364,7 @@ class Generatore:
             "clienti": self.clienti, "addetti_vendite": self.addetti, "veicoli": self.veicoli,
             "optional_accessori": self.optional, "configurazioni": self.configurazioni,
             "configurazioni_optional": self.config_optional, "proposte": self.proposte,
-            "fatture": self.fatture,
+            "fatture": self.fatture, "storico_stati": self.storico_stati,
         }
         for nome, righe in tabelle.items():
             print(f"  {nome:<25} {salva(righe, nome):>6} righe")

@@ -3,10 +3,13 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from comune import (carica_ground_truth, carica_tabelle, configurazioni_con_modello,
+from comune import (carica_ground_truth, carica_tabelle, configurazioni_con_modello, giorni_disponibili,
                     proposte_con_modello, stock_a_fine_mese, vendite_dettaglio)
 
 OUT = Path("data/processed")
+
+GIORNI_MESE = 30.4
+GIORNI_MIN = 10      # sotto questa soglia di giorni osservati la correzione sarebbe instabile
 
 FEATURE_NUMERICHE = [
     "vendite", "vendite_lag1", "vendite_lag2", "media_mobile_3",
@@ -15,8 +18,9 @@ FEATURE_NUMERICHE = [
 ]
 
 
-def costruisci_panel() -> pd.DataFrame:
-    t = carica_tabelle()
+def costruisci_panel(t: dict = None) -> pd.DataFrame:
+    simulazione_in_corso = t is not None      # usato da ciclo_chiuso.py
+    t = t or carica_tabelle()
     vend, prop, conf = vendite_dettaglio(t), proposte_con_modello(t), configurazioni_con_modello(t)
     stock = stock_a_fine_mese(t)
 
@@ -44,6 +48,17 @@ def costruisci_panel() -> pd.DataFrame:
     c3_prec = g["configurazioni"].transform(lambda s: s.shift(3).rolling(3).sum())
     p["trend_config"] = (c3 - c3_prec) / (c3_prec + 1)
 
+    # Domanda corretta: ritmo delle configurazioni nei soli giorni con veicoli disponibili, per la conversione
+    # in vendita degli ultimi 12 mesi. Non è una feature dei modelli: è la domanda usata dallo scoring.
+    disp = giorni_disponibili(t, mesi)
+    p["giorni_disponibili"] = [disp[(c, m)] for c, m in zip(p["chiave_modello"], p["mese"])]
+    g = p.groupby("chiave_modello", group_keys=False)
+
+    def somma(col, n):
+        return g[col].transform(lambda s: s.rolling(n, min_periods=1).sum())
+    ritmo = somma("configurazioni", 3) / somma("giorni_disponibili", 3).clip(lower=GIORNI_MIN) * GIORNI_MESE
+    p["domanda_corretta"] = ritmo * somma("vendite", 12) / somma("configurazioni", 12).clip(lower=1)
+
     # Codifica ciclica del mese: dicembre e gennaio risultano "vicini"
     num_mese = p["mese"].dt.month
     p["mese_sin"] = np.sin(2 * np.pi * num_mese / 12)
@@ -56,6 +71,9 @@ def costruisci_panel() -> pd.DataFrame:
 
     # Target: vendite del mese successivo
     p["target_vendite_t1"] = g["vendite"].shift(-1)
+
+    if simulazione_in_corso:
+        return p
 
     # Ground truth (solo per la valutazione, MAI come feature)
     gt = carica_ground_truth()[["chiave_modello", "mese", "domanda_reale"]]

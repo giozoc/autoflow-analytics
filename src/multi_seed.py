@@ -2,7 +2,7 @@
 Robustezza rispetto al seme casuale: ripete simulazione, previsione e valutazione dello scoring
 con più seed e riassume i risultati (media, deviazione standard, test di Wilcoxon appaiato con correzione di Holm).
 
-Uso, dalla radice del progetto:  PYTHONPATH=src python src/multi_seed.py [--seeds 30]
+Uso, dalla radice del progetto:  PYTHONPATH=src python src/multi_seed.py [--seeds 30] [--primo-seme 201]
 Ogni seed lavora in una cartella temporanea: i dati e gli output del progetto non vengono toccati,
 tranne output/tabelle/multi_seed*.csv.
 """
@@ -20,7 +20,7 @@ import yaml
 from scipy.stats import wilcoxon
 
 RADICE = Path(__file__).resolve().parent.parent
-SCORE, ABLAZIONE = "Score completo (RF)", "Ablazione (D = MA3)"
+SCORE, ABL_RF, ABL_MA3 = "Score completo", "Ablazione (D = RF)", "Ablazione (D = MA3)"
 B1, B2 = "B1: vendite ultimi 3 mesi", "B2: stock più basso"
 
 
@@ -63,23 +63,27 @@ def holm(p: pd.Series) -> pd.Series:
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--seeds", type=int, default=30)
-    n = parser.parse_args().seeds
-    seeds = sorted({42, *range(1, n)})
-    with ThreadPoolExecutor(max_workers=4) as pool:
+    parser.add_argument("--primo-seme", type=int, default=0, help="0 = i 30 semi della tesi")
+    arg = parser.parse_args()
+    n, primo = arg.seeds, arg.primo_seme
+    seeds = list(range(primo, primo + n)) if primo else sorted({42, *range(1, n)})
+    suffisso = f"_{primo}" if primo else ""
+    with ThreadPoolExecutor(max_workers=os.cpu_count()) as pool:
         df = pd.DataFrame(pool.map(esegui_seed, seeds)).set_index("seed")
 
     tab = RADICE / "output/tabelle"
-    df.to_csv(tab / "multi_seed.csv")
+    df.to_csv(tab / f"multi_seed{suffisso}.csv")
     sintesi = df.agg(["mean", "std", "min", "max"]).T.round(3)
-    sintesi.to_csv(tab / "multi_seed_sintesi.csv")
+    sintesi.to_csv(tab / f"multi_seed_sintesi{suffisso}.csv")
     print(sintesi.to_string())
 
     confronti = [(f"{a} {m}", f"{b} {m}") for m in ("MAE_vendite", "MAE_domanda_reale")
                  for a, b in (("RandomForest", "Baseline_MA3"), ("Ridge", "Baseline_MA3"), ("RandomForest", "Ridge"))]
-    confronti += [(f"{SCORE} {m}", f"{b} {m}") for b in (ABLAZIONE, B1, B2) for m in ("spearman", "precision_at_3")]
+    confronti += [(f"DomandaCorretta MAE_domanda_reale", f"{b} MAE_domanda_reale") for b in ("RandomForest", "Baseline_MA3")]
+    confronti += [(f"{SCORE} {m}", f"{b} {m}") for b in (ABL_RF, ABL_MA3, B1, B2) for m in ("spearman", "precision_at_3")]
     test = pd.DataFrame([test_appaiato(df, a, b) for a, b in confronti])
     test["p_holm"] = holm(test["p"])
-    test.to_csv(tab / "multi_seed_confronti.csv", index=False)
+    test.to_csv(tab / f"multi_seed_confronti{suffisso}.csv", index=False)
     print("\nTest di Wilcoxon appaiato sui seed, con correzione di Holm:")
     print(test.to_string(index=False, float_format="%.4f"))
 

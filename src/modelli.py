@@ -63,6 +63,10 @@ def main():
             "MAE_domanda_reale": mean_absolute_error(pred["gt_domanda_t1"], pred[col]),
             "RMSE_domanda_reale": rmse(pred["gt_domanda_t1"], pred[col]),
         })
+    # Solo rispetto alla domanda reale: la domanda corretta non è una previsione delle vendite
+    righe.append({"modello": "DomandaCorretta",
+                  "MAE_domanda_reale": mean_absolute_error(pred["gt_domanda_t1"], pred["domanda_corretta"]),
+                  "RMSE_domanda_reale": rmse(pred["gt_domanda_t1"], pred["domanda_corretta"])})
     metriche = pd.DataFrame(righe)
     metriche.to_csv(TAB / "metriche_previsione.csv", index=False)   # non arrotondate: le usa multi_seed.py
     metriche = metriche.round(3)

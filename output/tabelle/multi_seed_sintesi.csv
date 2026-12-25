@@ -11,12 +11,18 @@ RandomForest MAE_vendite,1.101,0.134,0.827,1.373
 RandomForest RMSE_vendite,1.399,0.172,1.108,1.931
 RandomForest MAE_domanda_reale,1.986,0.218,1.554,2.551
 RandomForest RMSE_domanda_reale,2.874,0.421,2.127,4.22
+DomandaCorretta MAE_vendite,,,,
+DomandaCorretta RMSE_vendite,,,,
+DomandaCorretta MAE_domanda_reale,1.92,0.198,1.538,2.516
+DomandaCorretta RMSE_domanda_reale,2.644,0.389,1.999,3.989
 Ablazione (D = MA3) spearman,0.449,0.093,0.299,0.625
 Ablazione (D = MA3) precision_at_3,0.652,0.099,0.5,0.833
+Score completo spearman,0.478,0.101,0.27,0.684
+Score completo precision_at_3,0.674,0.107,0.5,0.944
 B1: vendite ultimi 3 mesi spearman,0.377,0.118,0.132,0.61
 B1: vendite ultimi 3 mesi precision_at_3,0.648,0.105,0.444,0.889
-Score completo (RF) spearman,0.44,0.116,0.241,0.659
-Score completo (RF) precision_at_3,0.624,0.099,0.444,0.833
+Ablazione (D = RF) spearman,0.44,0.116,0.241,0.659
+Ablazione (D = RF) precision_at_3,0.624,0.099,0.444,0.833
 B2: stock più basso spearman,0.381,0.063,0.241,0.518
 B2: stock più basso precision_at_3,0.57,0.102,0.339,0.769
 quota_rilevanti,0.392,0.053,0.292,0.5

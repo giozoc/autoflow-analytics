@@ -29,8 +29,8 @@ AutoFlow Analytics raccoglie il codice, il dataset simulato e gli output sperime
 AutoFlow Analytics estende AutoFlow con un **modulo decisionale** che utilizza in sola lettura i dati operativi (veicoli, configurazioni, proposte, fatture) per:
 
 - calcolare **KPI operativi** (vendite mensili, funnel commerciale, tasso di conversione, giacenza media)
-- ricostruire lo **stock storico** a partire dalle date, poiché il database memorizza solo lo stato corrente
-- **prevedere la domanda** del mese successivo per ogni modello commerciale
+- ricostruire lo **stock storico** a partire dalle date e dallo storico degli stati
+- **prevedere le vendite** del mese successivo e stimare la **domanda corretta** per i giorni di disponibilità
 - produrre una **classifica di priorità di riassortimento** interpretabile (Riassortire / Monitorare / Non acquistare)
 - **valutare sperimentalmente** i risultati tramite baseline, ablazione e analisi di sensibilità dei pesi
 
@@ -80,7 +80,10 @@ autoflow-analytics/
 │   ├── features.py             # feature engineering
 │   ├── modelli.py              # modelli predittivi
 │   ├── scoring.py              # algoritmo di suggerimento
-│   └── valutazione.py          # valutazione sperimentale
+│   ├── valutazione.py          # valutazione sperimentale
+│   ├── multi_seed.py           # ripetizione su 30 semi e test di Wilcoxon
+│   ├── ciclo_chiuso.py         # effetto dei suggerimenti su vendite perse e capitale
+│   └── estrai_da_autoflow.py   # lettura in sola lettura dal database di AutoFlow
 ├── data/
 │   ├── raw/                    # CSV delle tabelle
 │   ├── ground_truth/           # domanda reale (solo valutazione)
@@ -124,7 +127,24 @@ autoflow-analytics/
    python src/valutazione.py
 ```
 
-L'esecuzione richiede meno di un minuto. Con lo stesso seed (`42`) e le stesse versioni delle librerie i dati generati sono identici.
+3. Ripeti le verifiche su più dataset (con `PYTHONPATH=src`):
+
+```bash
+   python src/multi_seed.py                              # 30 semi della tesi
+   python src/multi_seed.py --primo-seme 201             # 30 semi nuovi
+   python src/ciclo_chiuso.py                            # effetto sugli ordini; --primo-seme 201 per i semi nuovi
+   python src/ciclo_chiuso.py --senza-errore             # gestore senza errore sulle quantità ordinate
+```
+
+4. Usa i dati di AutoFlow invece di quelli simulati:
+
+```bash
+   AUTOFLOW_DB="mysql+pymysql://analytics:PASSWORD@localhost:3306/autoflow" python src/estrai_da_autoflow.py
+   AUTOFLOW_DATI=data/autoflow AUTOFLOW_RISULTATI="mysql+pymysql://analytics:PASSWORD@localhost:3306/autoflow_analytics" \
+       python src/scoring.py
+```
+
+La pipeline richiede meno di un minuto. Con lo stesso seed (`42`) e le stesse versioni delle librerie i dati generati sono identici.
 
 ---
 

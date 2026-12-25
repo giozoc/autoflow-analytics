@@ -32,7 +32,8 @@ def main():
         rilevanti = (fabbisogno > 0).astype(int)
 
         strategie = {
-            "Score completo (RF)": calcola_score(righe, righe["pred_RandomForest"])["score"],
+            "Score completo": calcola_score(righe, righe["domanda_corretta"])["score"],
+            "Ablazione (D = RF)": calcola_score(righe, righe["pred_RandomForest"])["score"],
             "Ablazione (D = MA3)": calcola_score(righe, righe["media_mobile_3"])["score"],
             "B1: vendite ultimi 3 mesi": righe["media_mobile_3"],
             "B2: stock più basso": -righe["stock_fine_mese"],
@@ -43,7 +44,7 @@ def main():
             risultati.append({"mese": mese, "strategia": nome, "spearman": rho,
                               "precision_at_3": precision_at_k(punteggio, rilevanti)})
 
-        completo = calcola_score(righe, righe["pred_RandomForest"])
+        completo = calcola_score(righe, righe["domanda_corretta"])
         sugg = completo["suggerimento"] == "Riassortire"
         risultati.append({"mese": mese, "strategia": "_riassortire", "n_suggeriti": int(sugg.sum()),
                           "corretti": int(rilevanti.loc[completo.index][sugg].sum())})
@@ -54,7 +55,7 @@ def main():
             w = {k: v * rng.uniform(0.8, 1.2) for k, v in PESI_DEFAULT.items()}
             tot = sum(w.values())
             w = {k: v / tot for k, v in w.items()}
-            pert = calcola_score(righe, righe["pred_RandomForest"], pesi=w)["score"].reindex(base.index)
+            pert = calcola_score(righe, righe["domanda_corretta"], pesi=w)["score"].reindex(base.index)
             dettaglio_sens.append({"mese": mese, "kendall_tau": kendalltau(base, pert).statistic,
                                    "top3_invariata": set(base.index[:K_TOP]) ==
                                                      set(pert.sort_values(ascending=False).index[:K_TOP])})

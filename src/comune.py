@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import matplotlib
@@ -7,7 +8,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.ticker import FuncFormatter, MaxNLocator  # noqa: E402
 
-RAW = Path("data/raw")
+RAW = Path(os.environ.get("AUTOFLOW_DATI", "data/raw"))
 GT = Path("data/ground_truth")
 FIG = Path("output/figure")
 TAB = Path("output/tabelle")
@@ -19,7 +20,7 @@ plt.rcParams.update({"figure.figsize": (7, 3.6), "font.size": 10, "axes.grid": T
 
 def carica_tabelle() -> dict:
     nomi = ["clienti", "addetti_vendite", "veicoli", "optional_accessori", "configurazioni",
-            "configurazioni_optional", "proposte", "fatture"]
+            "configurazioni_optional", "proposte", "fatture", "storico_stati"]
     t = {n: pd.read_csv(RAW / f"{n}.csv") for n in nomi}
     v = t["veicoli"]
     # Chiave del "modello commerciale": un Veicolo è un'auto fisica, l'analisi aggrega per modello
@@ -85,6 +86,24 @@ def stock_a_fine_mese(t: dict) -> pd.DataFrame:
                           "stock_fine_mese": int(g["count"].get(chiave, 0)),
                           "eta_media_stock": float(g["mean"].get(chiave, 0.0))})
     return pd.DataFrame(righe)
+
+
+def giorni_disponibili(t: dict, mesi) -> pd.Series:
+    """Per ogni (modello, mese), i giorni chiusi con almeno un veicolo DISPONIBILE."""
+    s = t["storico_stati"].merge(t["veicoli"][["id", "chiave_modello"]], left_on="veicolo_id", right_on="id")
+    s["data"] = pd.to_datetime(s["data"])
+    s["fino_a"] = s.groupby("veicolo_id")["data"].shift(-1)      # lo stato dura fino alla transizione successiva
+    s = s[s["stato"] == "DISPONIBILE"]
+    inizio, fine = mesi[0].start_time, mesi[-1].end_time.normalize()
+    righe = {}
+    for chiave in t["veicoli"]["chiave_modello"].unique():
+        coperto = pd.Series(False, index=pd.date_range(inizio, fine))
+        for r in s[s["chiave_modello"] == chiave].itertuples():
+            ultimo = fine if pd.isna(r.fino_a) else r.fino_a - pd.Timedelta(days=1)
+            coperto.loc[r.data:ultimo] = True
+        for mese, n in coperto.groupby(coperto.index.to_period("M")).sum().items():
+            righe[(chiave, mese)] = int(n)
+    return pd.Series(righe)
 
 
 def carica_ground_truth() -> pd.DataFrame:
